@@ -3,53 +3,83 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cek aset — Asset Check</title>
+  <title>Dashboard — Asset Check</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/wallet.css">
+  <link rel="stylesheet" href="/dash.css">
 </head>
-<body class="page">
-  <header class="nav">
+<body class="dash">
+  <aside class="side">
     <a class="logo" href="/" aria-label="Asset Check, beranda">ASSET<span>/</span>CHECK</a>
-    <nav aria-label="Utama"><a href="/">Beranda</a><a href="/#cara">Cara kerja</a><a href="/#batas">Batasan</a></nav>
-  </header>
-
-  <main>
-    <section class="intro">
-      <h1>Cek aset sebelum Anda memegangnya</h1>
-      <p class="lede">Ketik nama aset. Kami cek: penerbitnya benar? Apa yang bisa dilakukan penerbit pada token Anda? Bisa dijual lagi? Harganya bisa dipercaya?</p>
-    </section>
-
-    <section class="controls" aria-label="Pilih jaringan dan aset">
+    <nav class="sidenav" aria-label="Dashboard">
+      <a href="#ringkasan" data-sec="ringkasan" class="on"><i aria-hidden="true">▦</i>Ringkasan</a>
+      <a href="#mywallet" data-sec="mywallet"><i aria-hidden="true">◈</i>Dompet saya</a>
+      <a href="#watch" data-sec="watch"><i aria-hidden="true">◉</i>Pantauan</a>
+      <a href="#" id="nav-cek"><i aria-hidden="true">⌕</i>Cek aset</a>
+      <a href="#legend" data-sec="legend"><i aria-hidden="true">?</i>Arti lampu</a>
+    </nav>
+    <div class="side-foot">
       <div class="seg" role="group" aria-label="Jaringan">
-        <button type="button" data-net="mainnet" aria-pressed="true">Mainnet · data nyata</button>
-        <button type="button" data-net="testnet" aria-pressed="false">Testnet · demo beli</button>
+        <button type="button" data-net="mainnet" aria-pressed="true">Mainnet</button>
+        <button type="button" data-net="testnet" aria-pressed="false">Testnet</button>
       </div>
       <p class="note netnote" id="netnote"></p>
+      <a class="back" href="/">← Beranda</a>
+    </div>
+  </aside>
 
-      <form id="form" autocomplete="off">
+  <div class="wrap">
+    <header class="topbar">
+      <form id="form" autocomplete="off" role="search">
         <label for="asset" class="sr">Kode aset</label>
-        <input id="asset" name="asset" list="known" placeholder="mis. BENJI, USDC, atau KODE:PENERBIT" spellcheck="false" required>
+        <input id="asset" name="asset" list="known" placeholder="Cek aset: BENJI, USDC, atau KODE:PENERBIT" spellcheck="false" required>
         <datalist id="known"></datalist>
         <button type="submit">Cek</button>
       </form>
-      <div class="chips" id="chips" aria-label="Contoh"></div>
-    </section>
+      <span id="wallet-slot"></span>
+    </header>
 
-    <section id="result" aria-live="polite" hidden></section>
-
-    <section id="legend" class="legend" aria-label="Arti lampu">
-      <h2>Cara membaca lampu</h2>
-      <div class="legend-grid">
-        <article><span class="light green">Hijau</span><p>Penerbit cocok dengan daftar kanonik, pasar jualnya dalam, dan harga acuannya segar.</p></article>
-        <article><span class="light yellow">Hati-hati</span><p>Aset asli, tetapi ada yang perlu Anda tahu: penerbit bisa menarik token, pasar tipis, atau harga mulai usang.</p></article>
-        <article><span class="light red">Merah</span><p>Kembaran dari penerbit lain, atau pasar hampir kosong. Tidak ada tombol beli.</p></article>
+    <main>
+      <div class="titlebar" id="ringkasan">
+        <h1>Ringkasan</h1>
+        <p class="sub">Lampu untuk aset di dompet Anda dan di daftar kanonik, dari data publik Stellar.</p>
       </div>
-      <p class="note">Lampu mengikuti jawaban terburuk dari empat pertanyaan. Setiap alasan ditulis di kartu hasil.</p>
-    </section>
-  </main>
+      <div class="chips" id="chips" aria-label="Contoh"></div>
 
-  <footer class="page-foot">
-    <p>Ini informasi, bukan jaminan atau saran keuangan. Label dihitung dari data publik dan tidak bisa dibeli. Ambang batas (kedalaman, umur harga) adalah penilaian kami sendiri. Hanya aset klasik di daftar kanonik yang dinilai; aset lain tampil sebagai <em>tidak dikenal</em>, bukan <em>aman</em>.</p>
-  </footer>
+      <section id="result" aria-live="polite" hidden></section>
+
+      <section class="kpis" id="kpis" aria-label="Ringkasan angka">
+        <article class="kpi"><span>Aset dipantau</span><strong>—</strong><small>memuat…</small></article>
+        <article class="kpi g"><span>Hijau</span><strong>—</strong><small>&nbsp;</small></article>
+        <article class="kpi y"><span>Hati-hati</span><strong>—</strong><small>&nbsp;</small></article>
+        <article class="kpi r"><span>Merah</span><strong>—</strong><small>&nbsp;</small></article>
+      </section>
+
+      <div class="grid2">
+        <section id="mywallet" class="panel" aria-label="Dompet saya"></section>
+        <section id="watch" class="panel" aria-label="Pantauan">
+          <h2>Pantauan</h2>
+          <p class="sub">Aset di daftar kanonik, dari yang paling berisiko. Klik nama aset untuk membuka kartunya.</p>
+          <div id="watchbody"></div>
+        </section>
+      </div>
+
+      <details id="legend" class="legend">
+        <summary>Cara membaca lampu</summary>
+        <div class="legend-grid">
+          <article><span class="light green">Hijau</span><p>Penerbit cocok dengan daftar kanonik, pasar jualnya dalam, dan harga acuannya segar.</p></article>
+          <article><span class="light yellow">Hati-hati</span><p>Aset asli, tetapi ada yang perlu Anda tahu: penerbit bisa menarik token, pasar tipis, atau harga mulai usang.</p></article>
+          <article><span class="light red">Merah</span><p>Kembaran dari penerbit lain, atau pasar hampir kosong. Tidak ada tombol beli.</p></article>
+          <article><span class="light na">Tidak dikenal</span><p>Aset di luar daftar kanonik kami. Bukan berarti palsu, tapi kami tidak bisa menjaminnya.</p></article>
+        </div>
+        <p class="note">Lampu mengikuti jawaban terburuk dari empat pertanyaan. Setiap alasan ditulis di kartu hasil.</p>
+      </details>
+
+      <footer class="page-foot">
+        <p>Ini informasi, bukan jaminan atau saran keuangan. Label dihitung dari data publik dan tidak bisa dibeli. Ambang batas (kedalaman, umur harga) adalah penilaian kami sendiri. Hanya aset klasik di daftar kanonik yang dinilai; aset lain tampil sebagai <em>tidak dikenal</em>, bukan <em>aman</em>.</p>
+      </footer>
+    </main>
+  </div>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

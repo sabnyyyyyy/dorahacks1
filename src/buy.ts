@@ -2,7 +2,7 @@
 // Rules (also shown on screen): same fee for every asset, no buy for red assets, testnet only.
 import { Account, Asset, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { getAccount, getJson } from "./horizon.ts";
-import { check } from "./verdict.ts";
+import { check as runCheck, type Verdict } from "./verdict.ts";
 import { registryFor, resolve } from "./registry.ts";
 import { xlmUsd } from "./checks.ts";
 import type { Network } from "./network.ts";
@@ -44,12 +44,12 @@ export interface BuyPlan {
 
 const assetOf = (code: string, issuer: string) => new Asset(code, issuer);
 
-export async function planBuy(net: Network, input: string, account: string, usd: number): Promise<BuyPlan> {
+export async function planBuy(net: Network, input: string, account: string, usd: number, check: (input: string) => Promise<Verdict> = (i) => runCheck(i, net)): Promise<BuyPlan> {
   if (!net.canBuy) throw new BuyError("read_only", "Jaringan ini hanya-baca. Pembelian hanya tersedia di testnet.");
   if (!/^G[A-Z2-7]{55}$/.test(account)) throw new BuyError("bad_account", "Alamat dompet tidak valid.");
   if (!(usd > 0 && usd <= 1000)) throw new BuyError("bad_amount", "Jumlah harus antara $0 dan $1.000 (testnet).");
 
-  const verdict = await check(input, net);
+  const verdict = await check(input);
   const r = resolve(net, input);
   if (verdict.identity !== "canonical" || !r.entry) throw new BuyError("not_canonical", "Kami tidak membuat transaksi untuk aset yang bukan penerbit kanonik.");
   const entry = r.entry;

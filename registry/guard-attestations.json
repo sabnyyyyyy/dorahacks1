@@ -1,0 +1,27 @@
+{
+  "contract": "CCOOJAANFDLGNKAIWEC5BEL65PVTBVMZWHINDULO4HQCGC7AJJA6JA5I",
+  "network": "testnet",
+  "written_at": "2026-12-17T11:46:54.909Z",
+  "attestations": [
+    {
+      "asset": "tUSDC",
+      "light": "green",
+      "hash": "53c40e54bf8d666cac2fa6fe4bc8260517b8fbaa53b4541ad45697aa82bc4577"
+    },
+    {
+      "asset": "tUSDX",
+      "light": "red",
+      "hash": "f925ae3260cbaeb19dacf530a81ef2f412125ca5035375e31a572397ed1d724b"
+    },
+    {
+      "asset": "tBOND",
+      "light": "yellow",
+      "hash": "127a220b2ea24184d855195c2e86a9cde08ba8b1dbd5b750a8016226c63ea099"
+    },
+    {
+      "asset": "tGATED",
+      "light": "red",
+      "hash": "f97b6f180fd48cf62b79f3b2300fa5cf23c123866da63438065ef5d47985dd89"
+    }
+  ]
+}

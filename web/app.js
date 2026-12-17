@@ -1,3 +1,5 @@
+import { getWallet, onWallet, short, signXdr, mountWalletButton } from "/wallet.js";
+
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -9,9 +11,9 @@ const QUESTION = { identity: "Penerbitnya benar?", controls: "Apa yang bisa dila
 const MARK = { ok: "✓", warn: "!", bad: "✕", na: "?" };
 const LIGHT = { green: "Hijau", yellow: "Hati-hati", red: "Merah" };
 const CHIPS = { mainnet: ["USDC", "USTRY", "USDY", "BENJI", "MGUSD"], testnet: ["tUSDC", "tBOND", "tGATED"] };
-const short = (s) => (s ? s.slice(0, 6) + "…" + s.slice(-6) : "");
+const usd = (n) => "$" + Math.round(n).toLocaleString("id-ID");
 
-const state = { net: "mainnet", cfg: null, wallet: null }; // wallet lives in memory only: {kind, address, kp?}
+const state = { net: "mainnet", cfg: null };
 
 const withNet = (path) => path + (path.includes("?") ? "&" : "?") + "net=" + state.net;
 async function api(path, body) {
@@ -20,48 +22,8 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
   return data;
 }
-const loaded = {};
-function loadScript(src) {
-  return (loaded[src] ??= new Promise((ok, fail) => {
-    const s = document.createElement("script");
-    s.src = src;
-    s.onload = ok;
-    s.onerror = () => fail(new Error("Gagal memuat " + src));
-    document.head.append(s);
-  }));
-}
 const netCfg = (name) => state.cfg.networks.find((n) => n.name === name);
 
-// ---------- wallet ----------
-async function connectFreighter() {
-  await loadScript("/vendor/freighter-api.js");
-  const f = window.freighterApi;
-  const c = await f.isConnected();
-  if (!c?.isConnected) throw new Error("Freighter tidak terdeteksi di peramban ini. Pasang ekstensinya, atau pakai dompet uji sekali pakai.");
-  const a = await f.requestAccess();
-  if (a.error) throw new Error(a.error.message ?? String(a.error));
-  const n = await f.getNetwork();
-  if (n?.networkPassphrase && n.networkPassphrase !== netCfg("testnet").passphrase) throw new Error("Freighter masih di jaringan lain. Ganti ke Testnet lalu coba lagi.");
-  state.wallet = { kind: "freighter", address: a.address };
-}
-async function createDemoWallet() {
-  await loadScript("/vendor/stellar-sdk.js");
-  const kp = window.StellarSdk.Keypair.random();
-  const r = await fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`);
-  if (!r.ok) throw new Error("Friendbot gagal mendanai akun uji.");
-  state.wallet = { kind: "demo", address: kp.publicKey(), kp };
-}
-async function sign(xdr, passphrase) {
-  const w = state.wallet;
-  if (w.kind === "freighter") {
-    const r = await window.freighterApi.signTransaction(xdr, { networkPassphrase: passphrase, address: w.address });
-    if (r.error) throw new Error(r.error.message ?? String(r.error));
-    return r.signedTxXdr;
-  }
-  const tx = window.StellarSdk.TransactionBuilder.fromXDR(xdr, passphrase);
-  tx.sign(w.kp);
-  return tx.toXDR();
-}
 async function submit(signedXdr) {
   const r = await fetch(netCfg("testnet").horizon + "/transactions", {
     method: "POST",
@@ -73,6 +35,18 @@ async function submit(signedXdr) {
   return out.hash;
 }
 
+// A verdict pill. An asset that is not in our list is "tidak dikenal", never "aman".
+function pill(light, identity) {
+  if (identity === "unlisted") return el("span", { class: "light na" }, "Tidak dikenal");
+  if (identity === "twin") return el("span", { class: "light red" }, "Kembaran");
+  if (!light) return el("span", { class: "light na" }, "—");
+  return el("span", { class: `light ${light}` }, LIGHT[light]);
+}
+const openWalletMenu = () => {
+  const d = $(".walletmenu");
+  if (d) d.open = true;
+};
+
 // ---------- buy panel ----------
 function buyPanel(v) {
   const apply = v.can_apply;
@@ -82,33 +56,30 @@ function buyPanel(v) {
   const summary = el("div", { class: "summary" });
   const amount = el("input", { type: "number", min: "1", max: "1000", step: "1", value: "10", class: "amt", "aria-label": "Jumlah dalam dolar" });
 
-  const paintWallet = () => {
+  const paintRow = () => {
     walletRow.replaceChildren();
-    if (state.wallet) {
-      walletRow.append(el("span", {}, `Dompet ${state.wallet.kind === "demo" ? "uji sekali pakai" : "Freighter"}: `), el("code", {}, short(state.wallet.address)));
+    const w = getWallet();
+    if (w) {
+      walletRow.append(el("span", {}, `Dompet ${w.kind === "demo" ? "uji sekali pakai" : "Freighter"}: `), el("code", {}, short(w.address)));
       return;
     }
-    const b1 = el("button", { type: "button", class: "btn ghost" }, "Hubungkan Freighter");
-    const b2 = el("button", { type: "button", class: "btn ghost" }, "Pakai dompet uji sekali pakai");
-    const go = (fn) => async () => {
-      status.textContent = "Menghubungkan…";
-      try { await fn(); status.textContent = ""; paintWallet(); } catch (e) { status.textContent = e.message; }
-    };
-    b1.addEventListener("click", go(connectFreighter));
-    b2.addEventListener("click", go(createDemoWallet));
-    walletRow.append(b1, b2);
+    const b = el("button", { type: "button", class: "btn ghost" }, "Hubungkan dompet");
+    b.addEventListener("click", openWalletMenu);
+    walletRow.append(b, el("span", { class: "note" }, "Wajib untuk menandatangani. Mengecek aset tidak butuh dompet."));
   };
-  paintWallet();
+  paintRow();
+  const off = onWallet(() => (box.isConnected ? paintRow() : off()));
 
   const quoteBtn = el("button", { type: "button", class: "btn" }, apply ? "Ajukan akses" : "Lihat ringkasan beli");
   quoteBtn.addEventListener("click", async () => {
-    if (!state.wallet) { status.textContent = "Hubungkan dompet dulu."; return; }
+    const w = getWallet();
+    if (!w) { status.textContent = "Hubungkan dompet dulu (tombol di pojok kanan atas)."; openWalletMenu(); return; }
     status.textContent = "Mencari rute terbaik…";
     summary.replaceChildren();
     try {
-      const plan = await api("/api/quote", { asset: `${v.asset}:${v.issuer}`, account: state.wallet.address, usd: Number(amount.value) });
+      const plan = await api("/api/quote", { asset: `${v.asset}:${v.issuer}`, account: w.address, usd: Number(amount.value) });
       status.textContent = "";
-      summary.replaceChildren(renderPlan(plan, v));
+      summary.replaceChildren(renderPlan(plan));
     } catch (e) { status.textContent = e.message; }
   });
 
@@ -122,7 +93,7 @@ function buyPanel(v) {
   return box;
 }
 
-function renderPlan(plan, v) {
+function renderPlan(plan) {
   const s = plan.summary;
   const out = el("div", { class: "plan" });
   const row = (k, val) => el("div", { class: "row" }, el("span", {}, k), el("strong", {}, val));
@@ -145,9 +116,12 @@ function renderPlan(plan, v) {
     go.disabled = true;
     result.textContent = "Menunggu tanda tangan…";
     try {
-      const hash = await submit(await sign(plan.xdr, plan.passphrase));
+      const signed = await signXdr(plan.xdr, plan.passphrase);
+      result.textContent = "Mengirim ke testnet… (jaringan uji kadang lambat, bisa 10–30 detik)";
+      const hash = await submit(signed);
       const url = `https://stellar.expert/explorer/testnet/tx/${hash}`;
       result.replaceChildren(el("strong", {}, plan.kind === "buy" ? "Berhasil dibeli di testnet." : "Permintaan terkirim."), el("br"), "Hash: ", el("code", {}, hash), el("br"), el("a", { href: url, target: "_blank", rel: "noopener" }, "Lihat di Stellar Expert"));
+      paintMyWallet();
     } catch (e) { result.textContent = e.message; go.disabled = false; }
   });
   out.append(go, result);
@@ -160,6 +134,7 @@ async function run(asset) {
   $("#asset").value = asset;
   out.hidden = false;
   out.replaceChildren(el("div", { class: "card" }, el("div", { class: "skeleton" }, `Memeriksa ${asset} di ${state.net}…`)));
+  out.scrollIntoView({ behavior: "smooth", block: "nearest" });
   $("form button").disabled = true;
   try {
     const v = await api(`/api/check?asset=${encodeURIComponent(asset)}`);
@@ -176,7 +151,7 @@ async function render(v) {
   const card = el("div", { class: "card" });
   card.append(
     el("div", { class: "verdict" },
-      el("span", { class: `light ${v.light}` }, LIGHT[v.light]),
+      pill(v.light, v.identity),
       el("div", {}, el("h2", {}, v.asset), el("small", {}, v.issuer ? `Penerbit ${short(v.issuer)} · ${v.network}` : "Penerbit tidak ditentukan")),
     ),
   );
@@ -198,6 +173,7 @@ async function render(v) {
     act.append(el("p", {}, "Tidak ada tombol beli: pasar publiknya hampir kosong, jadi Anda sulit menjualnya lagi."));
   }
   card.append(act);
+  if (state.net === "testnet" && v.identity === "canonical") card.append(guardRow(v));
 
   const twins = v.facts?.twins;
   if (v.identity === "canonical" && twins?.other_issuers > 0) {
@@ -223,13 +199,111 @@ async function render(v) {
   return card;
 }
 
+// ---------- on-chain attestation (AssetGuard, testnet) ----------
+function guardRow(v) {
+  const box = el("div", { class: "guard" }, el("strong", {}, "Atestasi on-chain"), el("span", { class: "note" }, " membaca kontrak…"));
+  api(`/api/guard?asset=${encodeURIComponent(`${v.asset}:${v.issuer}`)}`).then(({ contract, attestation: a }) => {
+    if (!contract) { box.replaceChildren(el("strong", {}, "Atestasi on-chain"), el("span", { class: "note" }, " kontrak belum dipasang di jaringan ini.")); return; }
+    const link = el("a", { href: `https://stellar.expert/explorer/testnet/contract/${contract}`, target: "_blank", rel: "noopener" }, short(contract));
+    if (!a) { box.replaceChildren(el("strong", {}, "Atestasi on-chain"), el("span", { class: "note" }, " belum ada untuk aset ini. Kontrak: "), link); return; }
+    const mins = Math.round(a.age_secs / 60);
+    box.replaceChildren(
+      el("strong", {}, "Atestasi on-chain"), " ", pill(a.light, "canonical"),
+      el("span", { class: "note" }, ` ditulis ${mins < 1 ? "baru saja" : mins + " menit lalu"} · ${a.fresh ? "masih berlaku" : "KEDALUWARSA, kontrak akan menolaknya"} (batas ${Math.round(a.max_age_secs / 60)} menit) · kontrak `),
+      link,
+      el("p", { class: "note" }, "Lampu ini dihitung di luar rantai dan ditulis oleh satu alamat pelapor. Kontrak hanya menyimpan dan menjaga masa berlakunya."),
+    );
+  }).catch((e) => box.replaceChildren(el("strong", {}, "Atestasi on-chain"), el("span", { class: "note" }, " gagal dibaca: " + e.message)));
+  return box;
+}
+
+// ---------- dashboard: my wallet ----------
+let walletToken = 0;
+async function paintMyWallet() {
+  const box = $("#mywallet");
+  const w = getWallet();
+  const token = ++walletToken;
+  box.replaceChildren(el("h2", {}, "Dompet saya"));
+  if (!w) {
+    const b = el("button", { type: "button", class: "btn" }, "Hubungkan dompet");
+    b.addEventListener("click", openWalletMenu);
+    box.append(el("p", { class: "sub" }, "Lihat lampu untuk setiap aset yang Anda pegang. Token kembaran atau tidak dikenal langsung ketahuan."), b);
+    return;
+  }
+  box.append(el("p", { class: "sub" }, `${w.kind === "demo" ? "Dompet uji" : "Freighter"} · `, el("code", {}, short(w.address)), ` · ${state.net}`));
+  if (w.kind === "demo" && state.net !== "testnet") {
+    box.append(el("p", { class: "note" }, "Dompet uji hanya ada di testnet. Ganti jaringan ke Testnet, atau hubungkan Freighter untuk membaca dompet di mainnet."));
+    return;
+  }
+  const body = el("div", { class: "holdings" }, el("p", { class: "note" }, "Membaca dompet…"));
+  box.append(body);
+  try {
+    const d = await api("/api/wallet", { account: w.address });
+    if (token !== walletToken) return;
+    body.replaceChildren(el("div", { class: "hrow native" }, el("span", {}, "XLM"), el("span", { class: "bal" }, Number(d.native_balance).toLocaleString("id-ID", { maximumFractionDigits: 2 }))));
+    const red = d.rows.filter((r) => r.light === "red" || r.identity === "unlisted" || r.identity === "twin").length;
+    body.prepend(el("div", { class: "chip-row" }, el("span", { class: "sumchip" }, `${d.rows.length} aset`), el("span", { class: `sumchip${red ? " r" : ""}` }, red ? `${red} perlu perhatian` : "tidak ada yang merah")));
+    if (!d.rows.length) body.append(el("p", { class: "note" }, "Dompet ini hanya memegang XLM."));
+    for (const r of d.rows) {
+      const b = el("button", { type: "button", class: "hrow" },
+        el("span", { class: "asset" }, el("strong", {}, r.code), el("small", {}, short(r.issuer))),
+        el("span", { class: "bal" }, Number(r.balance).toLocaleString("id-ID", { maximumFractionDigits: 4 })),
+        pill(r.light, r.identity),
+        el("span", { class: "why" }, r.reason));
+      b.addEventListener("click", () => run(`${r.code}:${r.issuer}`));
+      body.append(b);
+    }
+    if (d.truncated) body.append(el("p", { class: "note" }, "Hanya 40 aset pertama yang ditampilkan."));
+  } catch (e) {
+    if (token === walletToken) body.replaceChildren(el("p", { class: "note" }, e.message));
+  }
+}
+
+// ---------- dashboard: KPI row ----------
+function paintKpis(rows) {
+  const n = (l) => rows.filter((r) => r.light === l).length;
+  const cards = [
+    ["Aset dipantau", rows.length, "", `daftar kanonik · ${state.net}`],
+    ["Hijau", n("green"), "g", "tidak ada peringatan"],
+    ["Hati-hati", n("yellow"), "y", "perlu dibaca dulu"],
+    ["Merah", n("red"), "r", "tanpa tombol beli"],
+  ];
+  $("#kpis").replaceChildren(...cards.map(([label, num, cls, sub]) => el("article", { class: `kpi ${cls}` }, el("span", {}, label), el("strong", {}, String(num)), el("small", {}, sub))));
+}
+
+// ---------- dashboard: watchlist ----------
+let watchToken = 0;
+const ageText = (h) => (h === null || h === undefined ? "—" : h < 1 ? `${Math.max(1, Math.round(h * 60))} mnt lalu` : `${h.toFixed(1)} jam lalu`);
+async function paintWatch() {
+  const body = $("#watchbody");
+  const token = ++watchToken;
+  body.replaceChildren(el("p", { class: "note" }, "Memuat pantauan… (pemeriksaan pertama bisa memakan 10–20 detik)"));
+  try {
+    const d = await api("/api/overview");
+    if (token !== watchToken) return;
+    paintKpis(d.rows);
+    const t = el("table", { class: "watch" });
+    t.append(el("thead", {}, el("tr", {}, ...["Aset", "Lampu", "Pasar jual (2%)", "Harga acuan"].map((h) => el("th", { scope: "col" }, h)))));
+    const tb = el("tbody");
+    const order = { red: 0, yellow: 1, green: 2 };
+    for (const r of d.rows.slice().sort((a, b) => (order[b.light] ?? -1) - (order[a.light] ?? -1) || a.code.localeCompare(b.code))) {
+      const open = el("button", { type: "button", class: "linkish" }, r.code);
+      open.addEventListener("click", () => run(`${r.code}:${r.issuer}`));
+      const tr = el("tr", {}, el("td", {}, open, el("small", {}, r.org ?? "")), el("td", {}, pill(r.light, "canonical")), el("td", {}, r.depth_usd === null ? "—" : usd(r.depth_usd)), el("td", {}, state.net === "testnet" ? "n/a (testnet)" : ageText(r.price_age_hours)));
+      tb.append(tr);
+    }
+    t.append(tb);
+    body.replaceChildren(t);
+  } catch (e) {
+    if (token === watchToken) body.replaceChildren(el("p", { class: "note" }, `Gagal memuat pantauan: ${e.message}`));
+  }
+}
+
 // ---------- page ----------
 async function setNet(name, { rerun } = {}) {
   state.net = name;
   document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.net === name)));
   $("#netnote").textContent = name === "testnet" ? "Testnet: aset uji tanpa nilai, tombol beli aktif. Harga XLM diasumsikan $0,12." : "Mainnet: data nyata, hanya-baca. Tidak ada transaksi yang dibuat.";
-  const reg = await api("/api/registry");
-  $("#known").replaceChildren(...reg.map((a) => el("option", { value: a.code })));
   const chips = $("#chips");
   chips.replaceChildren();
   for (const code of CHIPS[name]) {
@@ -238,17 +312,30 @@ async function setNet(name, { rerun } = {}) {
     chips.append(b);
   }
   $("#asset").placeholder = `mis. ${CHIPS[name][0]}, atau KODE:PENERBIT`;
-  if (!rerun) { $("#result").hidden = true; }
+  if (!rerun) $("#result").hidden = true;
+  paintMyWallet();
+  paintWatch();
+  const reg = await api("/api/registry");
+  $("#known").replaceChildren(...reg.map((a) => el("option", { value: a.code })));
 }
 
 async function init() {
   state.cfg = await api("/api/config");
+  mountWalletButton($("#wallet-slot"));
+  onWallet(paintMyWallet);
   document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => setNet(b.dataset.net)));
+  $("#nav-cek").addEventListener("click", (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); $("#asset").focus(); });
+  const links = [...document.querySelectorAll(".sidenav a[data-sec]")];
+  const seen = new IntersectionObserver((entries) => {
+    for (const en of entries) if (en.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.dataset.sec === en.target.id));
+  }, { rootMargin: "-20% 0px -60% 0px" });
+  links.forEach((a) => { const t = document.getElementById(a.dataset.sec); if (t) seen.observe(t); });
   $("#form").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#asset").value.trim(); if (v) run(v); });
   let hash = decodeURIComponent(location.hash.slice(1));
   const isTest = hash.startsWith("testnet:");
   if (isTest) hash = hash.slice(8);
-  await setNet(isTest ? "testnet" : "mainnet", { rerun: true });
+  const pending = setNet(isTest ? "testnet" : "mainnet", { rerun: true });
   if (hash) run(hash);
+  await pending;
 }
 init();

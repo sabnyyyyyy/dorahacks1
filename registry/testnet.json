@@ -45,5 +45,7 @@
       "toml_org": "Demo issuer C (approval required)",
       "toml_lists_asset": null
     }
-  ]
+  ],
+  "guard_contract": "CCOOJAANFDLGNKAIWEC5BEL65PVTBVMZWHINDULO4HQCGC7AJJA6JA5I",
+  "guard_deploy_tx": "93006a231d3b1140481b8460613e45f0f524b380cd181931ae17951e54116b4e"
 }

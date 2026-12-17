@@ -13,7 +13,10 @@
     "test": "node --test test/*.test.ts",
     "serve": "node src/server.ts",
     "setup:testnet": "node scripts/setup-testnet.ts",
-    "e2e": "node scripts/e2e-testnet.ts"
+    "e2e": "node scripts/e2e-testnet.ts",
+    "attest": "node scripts/attest.ts",
+    "contract:test": "cargo test --manifest-path contracts/asset-guard/Cargo.toml",
+    "contract:build": "stellar contract build --manifest-path contracts/asset-guard/Cargo.toml"
   },
   "dependencies": {
     "@stellar/freighter-api": "^6.0.1",

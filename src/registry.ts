@@ -15,6 +15,7 @@ export interface Registry {
   quote: string; // the stablecoin we measure exit depth against (USDC on mainnet)
   quote_alt: string | null; // a second stablecoin to measure against (testnet demo only)
   fee_address: string | null; // where the service fee goes (testnet only; mainnet never builds a buy)
+  guard_contract: string | null; // AssetGuard contract id (testnet)
   assets: RegistryAsset[];
 }
 
@@ -23,7 +24,7 @@ export function registryFor(net: Network): Registry {
   let r = cache.get(net.name);
   if (!r) {
     const raw = JSON.parse(readFileSync(new URL(`../${net.registryFile}`, import.meta.url), "utf8"));
-    r = { quote: raw.quote ?? "USDC", quote_alt: raw.quote_alt ?? null, fee_address: raw.fee_address ?? null, assets: raw.assets };
+    r = { quote: raw.quote ?? "USDC", quote_alt: raw.quote_alt ?? null, fee_address: raw.fee_address ?? null, guard_contract: raw.guard_contract ?? null, assets: raw.assets };
     cache.set(net.name, r);
   }
   return r;

@@ -7,6 +7,8 @@ import { registryFor, byCode } from "./registry.ts";
 import { getIssuersOfCode } from "./horizon.ts";
 import { netOf, NETWORKS } from "./network.ts";
 import { planBuy, BuyError, FEE_BPS, SLIPPAGE_BPS } from "./buy.ts";
+import { scanWallet, overview } from "./dashboard.ts";
+import { readAttestation } from "./guard.ts";
 
 const PORT = Number(process.env.PORT ?? 4873);
 const fsPath = (u: URL) => decodeURIComponent(u.pathname).replace(/^\/([A-Za-z]:)/, "$1");
@@ -20,9 +22,9 @@ const INPUT = /^[A-Za-z0-9]{1,12}(:G[A-Z2-7]{55})?$/;
 const TTL_MS = 60_000;
 
 const cache = new Map<string, { at: number; body: unknown }>();
-async function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
+async function cached<T>(key: string, make: () => Promise<T>, ttl = TTL_MS): Promise<T> {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.body as T;
+  if (hit && Date.now() - hit.at < ttl) return hit.body as T;
   const body = await make();
   cache.set(key, { at: Date.now(), body });
   return body;
@@ -61,11 +63,34 @@ createServer(async (req, res) => {
       if (!INPUT.test(asset)) return json(res, 400, { error: "asset must look like CODE or CODE:ISSUER" });
       return json(res, 200, await cached(`check:${net.name}:${asset}`, () => check(asset, net)));
     }
+    if (url.pathname === "/api/guard") {
+      const asset = url.searchParams.get("asset") ?? "";
+      const m = /^([A-Za-z0-9]{1,12}):(G[A-Z2-7]{55})$/.exec(asset);
+      if (!m) return json(res, 400, { error: "asset must look like CODE:ISSUER" });
+      const contract = registryFor(net).guard_contract;
+      if (!contract) return json(res, 200, { contract: null, attestation: null });
+      const attestation = await cached(`guard:${net.name}:${asset}`, () => readAttestation(net, contract, m[1], m[2]), 20_000);
+      return json(res, 200, { contract, attestation });
+    }
+    if (url.pathname === "/api/overview") {
+      const cachedCheck = (input: string) => cached(`check:${net.name}:${input}`, () => check(input, net));
+      return json(res, 200, { network: net.name, rows: await cached(`overview:${net.name}`, () => overview(net, cachedCheck), 300_000) });
+    }
+    if (url.pathname === "/api/wallet" && req.method === "POST") {
+      const b = await readBody(req);
+      const cachedCheck = (input: string) => cached(`check:${net.name}:${input}`, () => check(input, net));
+      try {
+        return json(res, 200, await scanWallet(net, String(b.account ?? ""), cachedCheck));
+      } catch (e) {
+        if (e instanceof BuyError) return json(res, 422, { error: e.message, code: e.code });
+        throw e;
+      }
+    }
     if (url.pathname === "/api/quote" && req.method === "POST") {
       const b = await readBody(req);
       if (typeof b.asset !== "string" || !INPUT.test(b.asset)) return json(res, 400, { error: "asset must look like CODE or CODE:ISSUER" });
       try {
-        return json(res, 200, await planBuy(net, b.asset, String(b.account ?? ""), Number(b.usd)));
+        return json(res, 200, await planBuy(net, b.asset, String(b.account ?? ""), Number(b.usd), (i) => cached(`check:${net.name}:${i}`, () => check(i, net))));
       } catch (e) {
         if (e instanceof BuyError) return json(res, 422, { error: e.message, code: e.code });
         throw e;
@@ -95,4 +120,14 @@ createServer(async (req, res) => {
     if ((e as any).code === "ENOENT") return json(res, 404, { error: "not found" });
     json(res, 502, { error: (e as Error).message });
   }
-}).listen(PORT, () => console.log(`Asset Check on http://localhost:${PORT}`));
+}).listen(PORT, () => {
+  console.log(`Asset Check on http://localhost:${PORT}`);
+  // Warm the overview cache so the first visitor does not wait ~20s, and keep it warm (TTL is 300s).
+  const warm = () => {
+    for (const n of Object.values(NETWORKS)) {
+      cached(`overview:${n.name}`, () => overview(n, (i) => cached(`check:${n.name}:${i}`, () => check(i, n))), 300_000).catch(() => {});
+    }
+  };
+  warm();
+  setInterval(warm, 310_000).unref();
+});

@@ -1,3 +1,6 @@
+import { mountWalletButton } from "/wallet.js";
+mountWalletButton(document.getElementById("wallet-slot"));
+
 // ---------- background: a slow green ribbon shader (own code, WebGL1) ----------
 const canvas = document.getElementById("bg");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
