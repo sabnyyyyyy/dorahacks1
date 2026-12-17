@@ -86,7 +86,7 @@ createServer(async (req, res) => {
       return json(res, 200, { code: known.code, canonical_issuer: known.issuer, top_other_issuers: rows });
     }
     // static files
-    const file = VENDOR[url.pathname] ?? join(WEB, normalize(url.pathname === "/" ? "index.html" : url.pathname.slice(1)).replace(/^(\.\.[/\\])+/, ""));
+    const file = VENDOR[url.pathname] ?? join(WEB, normalize(url.pathname === "/" ? "index.html" : url.pathname === "/check" ? "check.html" : url.pathname.slice(1)).replace(/^(\.\.[/\\])+/, ""));
     if (!VENDOR[url.pathname] && !file.startsWith(normalize(WEB))) return json(res, 403, { error: "forbidden" });
     const data = await readFile(file);
     res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });

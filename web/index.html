@@ -3,37 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stellar Asset Check</title>
-  <link rel="stylesheet" href="/style.css">
+  <title>Asset Check — cek aset Stellar sebelum Anda memegangnya</title>
+  <meta name="description" content="Lampu hijau, kuning, atau merah untuk aset Stellar dari data publik: penerbit asli, kontrol penerbit, kedalaman pasar, dan kesegaran harga.">
+  <link rel="stylesheet" href="/landing.css">
 </head>
 <body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+
+  <header class="nav">
+    <a class="logo" href="/" aria-label="Asset Check, beranda">ASSET<span>/</span>CHECK</a>
+    <nav aria-label="Utama">
+      <a href="#cara">Cara kerja</a>
+      <a href="#contoh">Contoh nyata</a>
+      <a href="#batas">Batasan</a>
+      <a class="pill small" href="/check">Cek aset</a>
+    </nav>
+  </header>
+
   <main>
-    <header>
-      <p class="eyebrow">Stellar mainnet · data langsung</p>
-      <h1>Cek aset sebelum Anda memegangnya</h1>
-      <p class="lede">Ketik nama aset. Kami cek: penerbitnya benar? Apa yang bisa dilakukan penerbit pada token Anda? Bisa dijual lagi? Harganya bisa dipercaya?</p>
-    </header>
+    <section class="hero">
+      <h1><em>CEK DULU.</em> BARU PEGANG<i>.</i></h1>
+      <p class="lede">Lampu hijau, kuning, atau merah untuk aset Stellar, dihitung dari data publik. Penerbitnya asli? Bisa dibekukan? Bisa dijual lagi? Harganya segar?</p>
+      <div class="cta">
+        <a class="pill" href="/check">Cek aset sekarang <span aria-hidden="true">↗</span></a>
+        <a class="ghost" href="/check#testnet:tUSDC">Coba beli di testnet</a>
+      </div>
+    </section>
 
-    <div class="seg" role="group" aria-label="Jaringan">
-      <button type="button" data-net="mainnet" aria-pressed="true">Mainnet · data nyata</button>
-      <button type="button" data-net="testnet" aria-pressed="false">Testnet · demo beli</button>
+    <div class="marquee" aria-hidden="true">
+      <div class="track">
+        <span>+ Penerbit asli atau kembaran?</span><span>+ Bisa dibekukan atau ditarik?</span><span>+ Bisa dijual lagi?</span><span>+ Harga segar?</span><span>+ Non-kustodial</span><span>+ Biaya 0,2%, sama untuk semua aset</span>
+        <span>+ Penerbit asli atau kembaran?</span><span>+ Bisa dibekukan atau ditarik?</span><span>+ Bisa dijual lagi?</span><span>+ Harga segar?</span><span>+ Non-kustodial</span><span>+ Biaya 0,2%, sama untuk semua aset</span>
+      </div>
     </div>
-    <p class="note netnote" id="netnote"></p>
 
-    <form id="form" autocomplete="off">
-      <label for="asset" class="sr">Kode aset</label>
-      <input id="asset" name="asset" list="known" placeholder="mis. BENJI, USDC, atau KODE:PENERBIT" spellcheck="false" required>
-      <datalist id="known"></datalist>
-      <button type="submit">Cek</button>
-    </form>
-    <div class="chips" id="chips" aria-label="Contoh"></div>
+    <section id="cara" class="block">
+      <h2>Cara kerja</h2>
+      <p class="sub">Tiga langkah, tanpa akun, tanpa menyerahkan kunci.</p>
+      <ol class="steps">
+        <li><span>01</span><h3>Ketik aset</h3><p>Kode seperti <code>BENJI</code> atau <code>USDC</code>. Kami mencocokkannya dengan penerbit yang kami rujuk, supaya kode kembar dari penerbit lain langsung ketahuan.</p></li>
+        <li><span>02</span><h3>Baca lampunya</h3><p>Empat pertanyaan dijawab dari data publik Stellar. Lampu mengikuti jawaban terburuk, dan setiap alasan ditulis dengan bahasa biasa.</p></li>
+        <li><span>03</span><h3>Beli atau ajukan akses</h3><p>Aset yang aman dibeli lewat rute terbaik, dengan satu biaya yang tampil sebelum Anda tanda tangan. Aset merah tidak punya tombol beli.</p></li>
+      </ol>
+    </section>
 
-    <section id="result" aria-live="polite" hidden></section>
+    <section id="contoh" class="block">
+      <h2>Contoh nyata</h2>
+      <p class="sub">Angka di bawah diambil langsung dari mainnet saat halaman ini dibuka.</p>
+      <div class="stats" id="stats">
+        <div class="stat"><strong data-k="usdc_twins">—</strong><span>aset lain memakai kode <code>USDC</code> dari penerbit berbeda</span></div>
+        <div class="stat"><strong data-k="benji_pending">—</strong><span>akun menunggu persetujuan penerbit untuk <code>BENJI</code></span></div>
+        <div class="stat"><strong data-k="benji_depth">—</strong><span>perkiraan nilai <code>BENJI</code> yang bisa dijual dalam selisih harga 2% di pasar publik</span></div>
+      </div>
+      <a class="pill" href="/check#BENJI">Lihat kartu BENJI <span aria-hidden="true">↗</span></a>
+    </section>
 
-    <footer>
-      <p>Ini informasi, bukan jaminan atau saran keuangan. Label dihitung dari data publik dan tidak bisa dibeli. Ambang batas (kedalaman, umur harga) adalah penilaian kami sendiri. Hanya aset klasik di daftar kanonik yang dinilai; aset lain tampil sebagai <em>tidak dikenal</em>, bukan <em>aman</em>.</p>
-    </footer>
+    <section id="batas" class="block">
+      <h2>Yang tidak kami klaim</h2>
+      <ul class="limits">
+        <li>Baru 12 aset klasik di daftar kanonik. Aset lain tampil sebagai <em>tidak dikenal</em>, bukan <em>aman</em>.</li>
+        <li>Lampu adalah informasi, bukan saran keuangan atau jaminan.</li>
+        <li>Ambang batas (kedalaman pasar, umur harga) adalah penilaian kami sendiri dan belum divalidasi pengguna.</li>
+        <li>Pembelian hanya berjalan di testnet dengan aset uji. Mainnet hanya-baca.</li>
+        <li>Tidak ada yang bisa membayar untuk mengubah warna lampu.</li>
+      </ul>
+    </section>
   </main>
-  <script src="/app.js" type="module"></script>
+
+  <footer class="foot">
+    <p>Dibuat untuk Stellar Hacks: Full Orbit. Sumber data: Horizon, Soroban RPC (oracle SEP-40).</p>
+    <a class="pill small" href="/check">Cek aset</a>
+  </footer>
+  <script src="/landing.js" type="module"></script>
 </body>
 </html>
