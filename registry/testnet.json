@@ -1,0 +1,49 @@
+{
+  "built_at": "2026-12-17T10:51:44.417Z",
+  "note": "TESTNET demo market created by scripts/setup-testnet.ts. These assets are fake and have no value.",
+  "quote": "tUSDC",
+  "quote_alt": "tUSDX",
+  "fee_address": "GDNGGBEBZDZTOOYSQHKGO3KESRUPWBJW24XZIOEWFGPI7GJXWMEQU7VP",
+  "assets": [
+    {
+      "code": "tUSDC",
+      "issuer": "GC4EPULO3MH2HCTVSNWGO3GCLLIMP532N7FDHMGJBE2IUQFPIJR7O5OV",
+      "group": "stablecoin",
+      "contract": null,
+      "home_domain": null,
+      "toml_reachable": false,
+      "toml_org": "Demo issuer A (freezable)",
+      "toml_lists_asset": null
+    },
+    {
+      "code": "tUSDX",
+      "issuer": "GC4EPULO3MH2HCTVSNWGO3GCLLIMP532N7FDHMGJBE2IUQFPIJR7O5OV",
+      "group": "stablecoin",
+      "contract": null,
+      "home_domain": null,
+      "toml_reachable": false,
+      "toml_org": "Demo issuer A (freezable)",
+      "toml_lists_asset": null
+    },
+    {
+      "code": "tBOND",
+      "issuer": "GDGBINXTKIDIOFWK4XSNFHPFZ6PLUJXB3OX3KFSUM4PXONAQKLDGDJSK",
+      "group": "rwa",
+      "contract": null,
+      "home_domain": null,
+      "toml_reachable": false,
+      "toml_org": "Demo issuer B (clawback)",
+      "toml_lists_asset": null
+    },
+    {
+      "code": "tGATED",
+      "issuer": "GDVBKQZJ7MSQ7UDN6SX52FDYFOFDALWAKECZMU5LDZOQOFD4FTZKDBAJ",
+      "group": "rwa",
+      "contract": null,
+      "home_domain": null,
+      "toml_reachable": false,
+      "toml_org": "Demo issuer C (approval required)",
+      "toml_lists_asset": null
+    }
+  ]
+}

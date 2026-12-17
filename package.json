@@ -1,0 +1,22 @@
+{
+  "name": "stellar-asset-check",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Check a Stellar asset (real issuer? issuer controls? exit depth?) before you hold or buy it.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "registry": "node scripts/build-registry.ts",
+    "check": "node src/cli.ts",
+    "test": "node --test test/*.test.ts",
+    "serve": "node src/server.ts",
+    "setup:testnet": "node scripts/setup-testnet.ts",
+    "e2e": "node scripts/e2e-testnet.ts"
+  },
+  "dependencies": {
+    "@stellar/freighter-api": "^6.0.1",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
